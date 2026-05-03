@@ -1,0 +1,372 @@
+﻿<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Limitlees Academy</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: Arial, sans-serif;
+    }
+
+    body {
+      background: linear-gradient(rgba(0,0,0,0.82), rgba(0,0,0,0.9)),
+        url('https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?q=80&w=1800&auto=format&fit=crop');
+      background-size: cover;
+      background-position: center;
+      background-attachment: fixed;
+      color: #fff;
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 900px;
+      margin: auto;
+    }
+
+    .card {
+      background: rgba(17, 17, 17, 0.88);
+      border: 1px solid #2a2a2a;
+      border-radius: 20px;
+      padding: 24px;
+      margin-bottom: 20px;
+    }
+
+    h1, h2, h3 {
+      margin-bottom: 15px;
+    }
+
+    input, textarea {
+      width: 100%;
+      padding: 14px;
+      margin-bottom: 14px;
+      border-radius: 12px;
+      border: 1px solid #333;
+      background: #1a1a1a;
+      color: white;
+      font-size: 15px;
+    }
+
+    button {
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 12px;
+      font-weight: bold;
+      cursor: pointer;
+      font-size: 15px;
+    }
+
+    .primary {
+      background: #1a1a1a;
+      color: white;
+      border: 1px solid #333;
+      transition: 0.3s;
+    }
+
+    .active {
+      background: white;
+      color: black;
+      border: 1px solid white;
+    }
+
+    .danger {
+      background: #dc2626;
+      color: white;
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 15px;
+    }
+
+    .session {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px;
+      border: 1px solid #333;
+      border-radius: 14px;
+      margin-bottom: 10px;
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    .progress {
+      width: 100%;
+      height: 10px;
+      background: #222;
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 10px 0;
+    }
+
+    .progress-bar {
+      height: 100%;
+      background: #22c55e;
+      width: 0%;
+    }
+
+    .notification {
+      background: #0f0f0f;
+      border: 1px solid #333;
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+
+    <div id="authPage" class="card">
+      <h1>Limitlees Academy</h1>
+
+      <div class="tabs">
+        <button id="loginBtn" class="primary active" onclick="setMode('login')">تسجيل الدخول</button>
+        <button id="registerBtn" class="primary" onclick="setMode('register')">إنشاء حساب</button>
+      </div>
+
+      <div class="tabs">
+        <button id="coachBtn" class="primary" onclick="setUserType('coach')">حساب كوتش</button>
+        <button id="traineeBtn" class="primary active" onclick="setUserType('trainee')">حساب متدرب</button>
+      </div>
+
+      <input id="name" placeholder="الاسم الكامل" />
+      <input id="phone" placeholder="رقم الهاتف" />
+      <input id="teamName" placeholder="اسم التيم" />
+      <input id="password" type="password" placeholder="كلمة المرور" />
+
+      <p id="error" style="color:#f87171; margin-bottom:12px;"></p>
+
+      <button class="primary" onclick="submitAuth()">متابعة</button>
+    </div>
+
+    <div id="dashboard" class="hidden">
+      <div class="card">
+        <h2>الملف الشخصي</h2>
+        <p id="profileName"></p>
+        <p id="profilePhone"></p>
+        <p id="profileType"></p>
+        <p id="profileTeam"></p>
+
+        <div class="progress">
+          <div class="progress-bar" id="progressBar"></div>
+        </div>
+        <p id="progressText">0% مكتمل</p>
+      </div>
+
+      <div class="card" id="coachInvite" class="hidden">
+        <h2>لينك الدعوة الخاص بالكوتش</h2>
+        <p id="inviteLink">https://limitleesacademy.com/invite/COACH-001</p>
+      </div>
+
+      <div class="card" id="coachNotifications">
+        <h2>إشعارات المتدربين</h2>
+        <div id="notificationsList"></div>
+      </div>
+
+      <div class="card">
+        <h2>جدول حضور السيشنات</h2>
+        <div id="sessionsList"></div>
+      </div>
+
+      <div class="card" id="notesBox">
+        <h2>نوت الملاحظات</h2>
+        <textarea id="notes" rows="6" placeholder="اكتب ملاحظاتك هنا..."></textarea>
+        <button class="primary" onclick="saveNotes()">حفظ الملاحظات</button>
+      </div>
+
+      <div class="card">
+        <button class="danger" onclick="logout()">تسجيل الخروج</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let authMode = 'login';
+    let userType = 'trainee';
+    let users = [];
+    let completed = [];
+    let unlockedSessions = JSON.parse(localStorage.getItem('unlockedSessions')) || [1];
+    let notifications = [];
+
+    const sessions = [
+      'Session 1 - أساسيات التداول',
+      'Session 2 - التحليل الفني',
+      'Session 3 - إدارة رأس المال',
+      'Session 4 - استراتيجيات الدخول',
+      'Session 5 - إدارة الصفقات',
+      'Session 6 - Session الإيداع'
+    ];
+
+    function setMode(mode) {
+      authMode = mode;
+
+      document.getElementById('loginBtn').classList.remove('active');
+      document.getElementById('registerBtn').classList.remove('active');
+
+      if (mode === 'login') {
+        document.getElementById('loginBtn').classList.add('active');
+      } else {
+        document.getElementById('registerBtn').classList.add('active');
+      }
+    }
+
+    function setUserType(type) {
+      userType = type;
+
+      document.getElementById('coachBtn').classList.remove('active');
+      document.getElementById('traineeBtn').classList.remove('active');
+
+      if (type === 'coach') {
+        document.getElementById('coachBtn').classList.add('active');
+      } else {
+        document.getElementById('traineeBtn').classList.add('active');
+      }
+    }
+
+    function submitAuth() {
+      const name = document.getElementById('name').value;
+      const phone = document.getElementById('phone').value;
+      const password = document.getElementById('password').value;
+      const teamName = document.getElementById('teamName').value;
+      const error = document.getElementById('error');
+
+      if (!phone || !password || !teamName) {
+        error.innerText = 'يرجى إدخال جميع البيانات';
+        return;
+      }
+
+      if (authMode === 'register') {
+        users.push({ name, phone, password, teamName, type: userType });
+        error.innerText = 'تم إنشاء الحساب بنجاح';
+        return;
+      }
+
+      const user = users.find(u => u.phone === phone);
+
+      if (!user) {
+        error.innerText = 'الحساب غير موجود';
+        return;
+      }
+
+      if (user.password !== password) {
+        error.innerText = 'كلمة المرور خاطئة';
+        return;
+      }
+
+      if (user.teamName !== teamName) {
+        error.innerText = 'برجاء كتابة اسم التيم الخاص بك';
+        return;
+      }
+
+      openDashboard(user);
+    }
+
+    function openDashboard(user) {
+      document.getElementById('authPage').classList.add('hidden');
+      document.getElementById('dashboard').classList.remove('hidden');
+
+      document.getElementById('profileName').innerText = 'الاسم: ' + user.name;
+      document.getElementById('profilePhone').innerText = 'رقم الهاتف: ' + user.phone;
+      document.getElementById('profileType').innerText = 'نوع الحساب: ' + (user.type === 'coach' ? 'كوتش' : 'متدرب');
+      document.getElementById('profileTeam').innerText = 'اسم التيم: ' + user.teamName;
+
+      if (user.type !== 'coach') {
+        document.getElementById('coachInvite').style.display = 'none';
+        document.getElementById('coachNotifications').style.display = 'none';
+      }
+
+      if (user.type !== 'trainee') {
+        document.getElementById('notesBox').style.display = 'none';
+      }
+
+      renderSessions();
+      renderNotifications();
+    }
+
+    function renderSessions() {
+      const box = document.getElementById('sessionsList');
+      box.innerHTML = '';
+
+      sessions.forEach((title, index) => {
+        const id = index + 1;
+        const checked = completed.includes(id);
+        const isUnlocked = unlockedSessions.includes(id);
+
+        box.innerHTML += `
+          <div class="session">
+            <span>${title}</span>
+            ${userType === 'coach' && !isUnlocked ? `<button class="primary" style="width:auto;padding:8px 16px;" onclick="unlockSession(${id})">فتح السيشن</button>` : ''}
+            <input type="checkbox" ${checked ? 'checked' : ''} ${!isUnlocked ? 'disabled' : ''} onchange="toggleSession(${id})" />
+          </div>
+        `;
+      });
+
+      updateProgress();
+    }
+
+    function saveUnlockedSessions() {
+      localStorage.setItem('unlockedSessions', JSON.stringify(unlockedSessions));
+    }
+
+    function unlockSession(id) {
+      if (!unlockedSessions.includes(id)) {
+        unlockedSessions.push(id);
+        saveUnlockedSessions();
+        notifications.unshift(`قام الكوتش بفتح السيشن رقم ${id} للمتدرب`);
+        renderSessions();
+        renderNotifications();
+      }
+    }
+
+    function toggleSession(id) {
+      if (completed.includes(id)) {
+        completed = completed.filter(x => x !== id);
+      } else {
+        completed.push(id);
+        if (!unlockedSessions.includes(id + 1) && id < sessions.length) {
+          unlockedSessions.push(id + 1);
+          saveUnlockedSessions();
+        }
+        notifications.unshift(`تم تحديث حضور السيشن رقم ${id}`);
+      }
+
+      renderSessions();
+      renderNotifications();
+    }
+
+    function saveNotes() {
+      notifications.unshift('قام المتدرب بحفظ ملاحظة جديدة');
+      renderNotifications();
+      alert('تم حفظ الملاحظات');
+    }
+
+    function renderNotifications() {
+      const box = document.getElementById('notificationsList');
+      box.innerHTML = notifications.length
+        ? notifications.map(n => `<div class="notification">${n}</div>`).join('')
+        : '<p>لا توجد إشعارات حالياً</p>';
+    }
+
+    function updateProgress() {
+      const progress = Math.round((completed.length / sessions.length) * 100);
+      document.getElementById('progressBar').style.width = progress + '%';
+      document.getElementById('progressText').innerText = progress + '% مكتمل';
+    }
+
+    function logout() {
+      location.reload();
+    }
+  </script>
+</body>
+</html>
